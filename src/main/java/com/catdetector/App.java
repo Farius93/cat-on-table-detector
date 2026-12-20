@@ -33,7 +33,7 @@ public final class App {
                 calibrate(camera, config.table());
                 return;
             }
-            try (CatDetector detector = new CatDetector(config.modelUrl(), config.confidence());
+            try (CatDetector detector = new CatDetector(config.modelUrl(), config.confidence(), config.table());
                  Notifier notifier = config.notifications() ? Notifier.create() : null) {
                 run(config, camera, detector, notifier);
             }

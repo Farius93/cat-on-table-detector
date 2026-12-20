@@ -11,11 +11,14 @@ import ai.djl.training.util.ProgressBar;
 import ai.djl.translate.NoBatchifyTranslator;
 import ai.djl.translate.TranslateException;
 import ai.djl.translate.TranslatorContext;
+import com.catdetector.logic.CropWindow;
 import com.catdetector.logic.Detection;
+import com.catdetector.logic.TableRegion;
 import com.catdetector.logic.YoloDecoder;
 import org.opencv.core.Core;
 import org.opencv.core.CvType;
 import org.opencv.core.Mat;
+import org.opencv.core.Rect;
 import org.opencv.core.Size;
 import org.opencv.imgproc.Imgproc;
 
@@ -39,8 +42,14 @@ public final class CatDetector implements AutoCloseable {
 
     private final ZooModel<Mat, Cats> model;
     private final Predictor<Mat, Cats> predictor;
+    private final TableRegion table;
 
-    public CatDetector(String modelUrl, double minConfidence) throws ModelException, IOException {
+    /**
+     * @param table the detector only looks at a window around this area, so a cat on a small or distant table is
+     *              large enough for the model; pass {@link TableRegion#wholeImage()} to use the whole frame
+     */
+    public CatDetector(String modelUrl, double minConfidence, TableRegion table) throws ModelException, IOException {
+        this.table = table;
         Criteria<Mat, Cats> criteria = Criteria.builder()
                 .setTypes(Mat.class, Cats.class)
                 .optModelUrls(modelUrl)
@@ -54,10 +63,24 @@ public final class CatDetector implements AutoCloseable {
 
     /**
      * @param frame BGR frame from the webcam
-     * @return detected cats with boxes in normalized coordinates (0..1), highest confidence first
+     * @return cats detected in the window around the table, with boxes in normalized coordinates (0..1) of the
+     * whole frame, highest confidence first
      */
     public List<Detection> findCats(Mat frame) throws TranslateException {
-        return predictor.predict(frame).detections();
+        int w = frame.width();
+        int h = frame.height();
+        CropWindow window = CropWindow.around(table, w, h);
+        if (window.isWhole(w, h)) {
+            return predictor.predict(frame).detections();
+        }
+        Mat crop = frame.submat(new Rect(window.x(), window.y(), window.width(), window.height()));
+        try {
+            return predictor.predict(crop).detections().stream()
+                    .map(d -> new Detection(window.toFrame(d.box(), w, h), d.confidence()))
+                    .toList();
+        } finally {
+            crop.release();
+        }
     }
 
     @Override
