@@ -22,7 +22,6 @@ dependencies {
     // Deep Java Library: pre-trained YOLOv8 object detection on ONNX Runtime (CPU)
     implementation(platform("ai.djl:bom:0.33.0"))
     implementation("ai.djl:api")
-    implementation("ai.djl.opencv:opencv")
     runtimeOnly("ai.djl.onnxruntime:onnxruntime-engine")
     runtimeOnly("org.slf4j:slf4j-simple:2.0.16")
 
