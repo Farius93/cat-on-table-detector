@@ -28,7 +28,8 @@ record Config(
               --frames <n>            consecutive frames needed to change state (default 3)
               --model <url>           DJL model URL (default %s)
               --snapshot-dir <dir>    save a picture each time a cat arrives (default: snapshots)
-              --calibrate             save one frame to calibration.jpg and exit (to measure the table area)
+              --calibrate             save one frame with a 0.1 grid (and the --table area, if given) to
+                                      calibration.jpg and exit
             """.formatted(CatDetector.DEFAULT_MODEL);
 
     static Config parse(String[] args) {

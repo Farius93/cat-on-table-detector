@@ -31,9 +31,15 @@ No GPU needed.
    ./gradlew run --args="--calibrate"
    ```
 
-   Open `calibration.jpg` and work out where the table top is, as fractions of the image size.
-   For example, a table covering the bottom half and leaving 10% margins on each side is `0.1,0.5,0.8,0.5`
-   (x, y, width, height, measured from the top-left).
+   `calibration.jpg` has a grid every 0.1 of the image size. Read the table top off it as fractions:
+   x, y, width, height, measured from the top-left. For example, a table covering the bottom half and leaving
+   10% margins on each side is `0.1,0.5,0.8,0.5`.
+
+   Check your numbers by running calibration again with them. The table area is drawn in green:
+
+   ```bash
+   ./gradlew run --args="--calibrate --table 0.1,0.5,0.8,0.5"
+   ```
 
 2. **Run it:**
 
@@ -62,7 +68,7 @@ On Windows use `gradlew.bat` instead of `./gradlew`.
 | `--frames <n>` | `3` | Consecutive frames needed to change state |
 | `--model <url>` | `djl://ai.djl.onnxruntime/yolov8n` | DJL model URL |
 | `--snapshot-dir <dir>` | `snapshots` | Where pictures of the cat are saved |
-| `--calibrate` | | Save one frame to `calibration.jpg` and exit |
+| `--calibrate` | | Save one frame with a 0.1 grid (and the `--table` area, if given) to `calibration.jpg` and exit |
 
 ## Tips
 
