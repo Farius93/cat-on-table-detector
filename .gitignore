@@ -6,3 +6,9 @@ out/
 .vscode/
 .DS_Store
 snapshots/
+
+# Camera pictures (calibration frames, snapshots) - never commit them
+calibration.jpg
+*.jpg
+*.jpeg
+*.png
