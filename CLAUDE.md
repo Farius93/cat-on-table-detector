@@ -37,10 +37,11 @@ src/main/java/com/catdetector/
   App.java                     main loop, calibration mode
   Config.java                  command-line options (record)
   camera/Webcam.java           OpenCV capture
-  detection/CatDetector.java   YOLOv8 via DJL
+  detection/CatDetector.java   YOLOv8 via DJL + ONNX Runtime, OpenCV preprocessing
   logic/Box.java               normalized box
   logic/TableRegion.java       on-table check
   logic/Debouncer.java         consecutive-frame state
+  logic/YoloDecoder.java       raw YOLOv8 output -> cat boxes (+ NMS)
 src/test/java/com/catdetector/logic/   unit tests for logic/
 ```
 
@@ -53,30 +54,35 @@ src/test/java/com/catdetector/logic/   unit tests for logic/
 ./gradlew run --args="--help"
 ```
 
-## Status: not yet built for real
+## Status: builds and runs
 
-The code was written in an environment where Maven Central was blocked, so **a full Gradle build has never run**.
-The `logic/` classes and their test cases were verified with plain `javac`/`java`. The OpenCV and DJL code was only
-compiled against hand-written stubs, which checks this project's own code but not the real library APIs.
+Built and run for real on Windows 11 (Temurin JDK 21). The build and all unit tests pass. Calibration works, the
+DJL zoo model `djl://ai.djl.onnxruntime/yolov8n` downloads and loads, and the detection loop runs on the webcam.
+Detection was checked on a public cat photo (one correct box) and on a webcam frame without a cat (no boxes). It has
+**not yet been seen catching the real cat on camera**.
 
-Most likely things to fix on the first real build/run:
+Things learned on the first real run:
 
-- **DJL model URL** `djl://ai.djl.onnxruntime/yolov8n` in `CatDetector.DEFAULT_MODEL`: check it exists in the
-  ONNX Runtime model zoo for the DJL version used. Fallback: export `yolov8n.onnx` with ultralytics and load it from
-  a local path (then a COCO synset file is needed, e.g. via `optArgument("synsetFileName", ...)`).
-- **YoloV8 translator arguments** (`width`, `height`, `resize`, `toTensor`, `applyRatio`, `threshold`): names are from
-  DJL examples; verify against the installed version.
-- **Box coordinates:** `CatDetector.normalize` guesses pixel vs normalized output (values > 1.5 mean pixels).
-  Confirm which one the translator returns and simplify.
-- **`ImageFactory.getInstance().fromImage(Mat)`** relies on the `ai.djl.opencv` extension being picked as the image
-  factory. If it falls back to the BufferedImage factory, use `new ai.djl.opencv.OpenCVImageFactory()` explicitly.
-- **Versions:** DJL BOM 0.33.0, `org.openpnp:opencv:4.9.0-0`, JUnit 5.11.4. Bump them if newer ones are out;
-  `ai.djl.opencv` may pull a different openpnp version (Gradle picks the highest).
-- **Camera index:** on laptops the built-in camera is often 0, so the USB one may be `--camera 1`.
+- **ONNX Runtime can't run DJL image ops** (`resize`, `toTensor` in the YoloV8 translator fail with "This NDArray
+  implementation does not currently support this operation"). So `CatDetector` uses its own translator: OpenCV
+  resizes to 640x640 (stretched, no letterbox), converts BGR to RGB, scales to 0..1 and builds the CHW tensor, and
+  `logic/YoloDecoder` decodes the raw `[1, 84, 8400]` output (COCO cat = class 15, confidence filter, NMS).
+  Don't add the PyTorch engine just for preprocessing.
+- **Camera in use by another app** (on Windows: video calls, Aparat, virtual cameras): the camera opens but returns
+  only empty frames, and Media Foundation logs error `-1072875772` to native stderr, where Java can't read it.
+  `Webcam.grab()` reports this as "probably in use by another app".
+- **Camera index on the owner's machine:** 0 is the real webcam. 1 is a virtual camera that shows a black frame
+  with a loading spinner.
+- **Versions:** DJL BOM 0.33.0, `org.openpnp:opencv:4.9.0-0`, JUnit 5.11.4.
+
+## Privacy
+
+Webcam frames show the owner and their home. **Never commit, push, upload or post `calibration.jpg`, `snapshots/`
+or any other camera image.** `.gitignore` ignores `*.jpg`, `*.jpeg` and `*.png`.
 
 ## Possible next steps
 
-- Get the first real build and run working (see above).
+- Confirm detection on the real cat on camera and tune `--confidence` / `--table`.
 - A notification when the cat arrives (desktop toast, phone push, sound).
 - An optional preview window that draws the table area and detection boxes, to make calibration easier.
 - Interactive calibration: click the table corners on the calibration image instead of typing fractions.
