@@ -4,7 +4,8 @@ Watches a USB webcam and tells you when a cat is on the table.
 
 It grabs a frame about once a second, runs a pre-trained **YOLOv8n** model (COCO dataset, which already
 knows "cat") on the CPU, and checks whether the bottom of the cat's box, where its paws are, is inside
-the table area you configure. A cat has to be seen in several frames in a row before it counts, so one
+the table area you configure. The model only looks at a window around the table area, so a cat on a
+distant table is still big enough for it to see. A cat has to be seen in several frames in a row before it counts, so one
 bad frame doesn't trigger a false alarm.
 
 ## Requirements
@@ -70,14 +71,14 @@ On Windows use `gradlew.bat` instead of `./gradlew`.
 | `--snapshot-dir <dir>` | `snapshots` | Where pictures of the cat are saved |
 | `--log-file <file>` | `cat-events.log` | Where cat arrived/left events are appended |
 | `--no-notify` | | No desktop notification and sound when the cat arrives |
-| `--debug` | | Print every cat seen in each frame, with confidence and paw position, also off the table |
+| `--debug` | | Print every cat seen in each frame, with confidence and paw position, also off the table (within the window around it) |
 | `--calibrate` | | Save one frame with a 0.1 grid (and the `--table` area, if given) to `calibration.jpg` and exit |
 
 ## Tips
 
 - An angled or side view of the table works better than looking straight down.
 - Detection gets worse in low light. A lamp near the table helps at night.
-- If a cat is missed, lower `--confidence` to around `0.35`. If you get false alarms, raise it or raise `--frames`.
+- If a cat is missed, lower `--confidence` to around `0.3`; `--debug` shows the scores it gets. If you get false alarms, raise it or raise `--frames`.
 
 ## Project layout
 
@@ -85,8 +86,12 @@ On Windows use `gradlew.bat` instead of `./gradlew`.
 src/main/java/com/catdetector/
   App.java                 main loop
   Config.java              command-line options
+  EventLog.java            event log file
   camera/Webcam.java       OpenCV frame grabbing
+  camera/CalibrationOverlay.java   grid and table area on calibration.jpg
   detection/CatDetector.java   YOLOv8 via DJL, returns cat boxes
+  notify/Notifier.java     desktop notification and sound
+  logic/CropWindow.java    the window around the table that the model looks at
   logic/TableRegion.java   "is the cat on the table" check
   logic/Debouncer.java     ignores single-frame glitches
 ```
