@@ -11,7 +11,7 @@ import ai.djl.training.util.ProgressBar;
 import ai.djl.translate.NoBatchifyTranslator;
 import ai.djl.translate.TranslateException;
 import ai.djl.translate.TranslatorContext;
-import com.catdetector.logic.Box;
+import com.catdetector.logic.Detection;
 import com.catdetector.logic.YoloDecoder;
 import org.opencv.core.Core;
 import org.opencv.core.CvType;
@@ -54,10 +54,10 @@ public final class CatDetector implements AutoCloseable {
 
     /**
      * @param frame BGR frame from the webcam
-     * @return boxes of detected cats, in normalized coordinates (0..1)
+     * @return detected cats with boxes in normalized coordinates (0..1), highest confidence first
      */
-    public List<Box> findCats(Mat frame) throws TranslateException {
-        return predictor.predict(frame).boxes();
+    public List<Detection> findCats(Mat frame) throws TranslateException {
+        return predictor.predict(frame).detections();
     }
 
     @Override
@@ -67,7 +67,7 @@ public final class CatDetector implements AutoCloseable {
     }
 
     /** Translator output; a named type because Criteria needs a class for the output. */
-    record Cats(List<Box> boxes) {
+    record Cats(List<Detection> detections) {
     }
 
     private record YoloTranslator(double minConfidence) implements NoBatchifyTranslator<Mat, Cats> {

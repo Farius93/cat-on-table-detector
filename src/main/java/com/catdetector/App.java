@@ -5,7 +5,9 @@ import com.catdetector.camera.Webcam;
 import com.catdetector.detection.CatDetector;
 import com.catdetector.logic.Box;
 import com.catdetector.logic.Debouncer;
+import com.catdetector.logic.Detection;
 import com.catdetector.logic.TableRegion;
+import com.catdetector.notify.Notifier;
 import org.opencv.core.Mat;
 
 import java.nio.file.Files;
@@ -13,10 +15,11 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 public final class App {
 
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
     private App() {
@@ -30,8 +33,9 @@ public final class App {
                 calibrate(camera, config.table());
                 return;
             }
-            try (CatDetector detector = new CatDetector(config.modelUrl(), config.confidence())) {
-                run(config, camera, detector);
+            try (CatDetector detector = new CatDetector(config.modelUrl(), config.confidence());
+                 Notifier notifier = config.notifications() ? Notifier.create() : null) {
+                run(config, camera, detector, notifier);
             }
         }
     }
@@ -56,25 +60,38 @@ public final class App {
         frame.release();
     }
 
-    private static void run(Config config, Webcam camera, CatDetector detector) throws Exception {
+    private static void run(Config config, Webcam camera, CatDetector detector, Notifier notifier) throws Exception {
+        EventLog log = new EventLog(config.logFile());
         Debouncer onTable = new Debouncer(config.requiredFrames());
         Files.createDirectories(config.snapshotDir());
-        log("Watching camera %d, table area %s. Ctrl+C to stop.", config.cameraIndex(), config.table());
+        log.event("Watching camera %d, table area %s. Ctrl+C to stop.", config.cameraIndex(), config.table());
+        System.out.println("Events are also written to " + config.logFile().toAbsolutePath());
+        if (notifier == null) {
+            System.out.println("Notifications are off (--no-notify).");
+        } else if (!notifier.hasDesktopNotifications()) {
+            System.out.println("No system tray here, so a cat on the table only plays a sound.");
+        }
 
         while (!Thread.currentThread().isInterrupted()) {
             long start = System.currentTimeMillis();
             Mat frame = camera.grab();
             try {
-                List<Box> cats = detector.findCats(frame);
-                boolean catOnTable = cats.stream().anyMatch(config.table()::contains);
+                List<Detection> cats = detector.findCats(frame);
+                boolean catOnTable = cats.stream().map(Detection::box).anyMatch(config.table()::contains);
+                if (config.debug()) {
+                    log.debug("%s (%d ms)", describe(cats, config.table()), System.currentTimeMillis() - start);
+                }
 
                 if (onTable.update(catOnTable)) {
                     if (onTable.state()) {
                         Path snapshot = config.snapshotDir().resolve("cat-" + LocalDateTime.now().format(FILE_TIME) + ".jpg");
                         Webcam.save(frame, snapshot);
-                        log("CAT ON THE TABLE! (saved %s)", snapshot);
+                        log.event("CAT ON THE TABLE! (saved %s)", snapshot);
+                        if (notifier != null) {
+                            notifier.notify("Cat on the table!", "Snapshot saved to " + snapshot);
+                        }
                     } else {
-                        log("Table is clear again.");
+                        log.event("Table is clear again.");
                     }
                 }
             } finally {
@@ -88,7 +105,17 @@ public final class App {
         }
     }
 
-    private static void log(String format, Object... args) {
-        System.out.println("[" + LocalDateTime.now().format(TIME) + "] " + format.formatted(args));
+    /** One debug line per frame, e.g. "1 cat: 87% paws at 0.31,0.52 ON TABLE". */
+    private static String describe(List<Detection> cats, TableRegion table) {
+        if (cats.isEmpty()) {
+            return "no cats";
+        }
+        return cats.size() + (cats.size() == 1 ? " cat: " : " cats: ") + cats.stream()
+                .map(cat -> {
+                    Box box = cat.box();
+                    return String.format(Locale.ROOT, "%.0f%% paws at %.2f,%.2f %s", cat.confidence() * 100,
+                            box.bottomCenterX(), box.bottomY(), table.contains(box) ? "ON TABLE" : "off table");
+                })
+                .collect(Collectors.joining("; "));
     }
 }

@@ -30,10 +30,11 @@ class YoloDecoderTest {
     void decodesBoxToNormalizedCoordinates() {
         float[] out = output(new float[]{50, 40, 20, 10, 0.0f, 0.9f});
 
-        List<Box> boxes = YoloDecoder.decode(out, ATTRIBUTES, 1, 1, 0.5, SIZE);
+        List<Detection> found = YoloDecoder.decode(out, ATTRIBUTES, 1, 1, 0.5, SIZE);
 
-        assertEquals(1, boxes.size());
-        Box b = boxes.get(0);
+        assertEquals(1, found.size());
+        assertEquals(0.9, found.get(0).confidence(), 1e-6);
+        Box b = found.get(0).box();
         assertEquals(0.40, b.x(), 1e-6);
         assertEquals(0.35, b.y(), 1e-6);
         assertEquals(0.20, b.width(), 1e-6);
@@ -56,18 +57,19 @@ class YoloDecoderTest {
                 new float[]{51, 50, 20, 20, 0, 0.9f},   // same cat, higher score
                 new float[]{10, 10, 10, 10, 0, 0.7f});  // a second cat elsewhere
 
-        List<Box> boxes = YoloDecoder.decode(out, ATTRIBUTES, 3, 1, 0.5, SIZE);
+        List<Detection> found = YoloDecoder.decode(out, ATTRIBUTES, 3, 1, 0.5, SIZE);
 
-        assertEquals(2, boxes.size());
-        assertEquals(0.41, boxes.get(0).x(), 1e-6);
-        assertEquals(0.05, boxes.get(1).x(), 1e-6);
+        assertEquals(2, found.size());
+        assertEquals(0.41, found.get(0).box().x(), 1e-6);
+        assertEquals(0.9, found.get(0).confidence(), 1e-6);
+        assertEquals(0.05, found.get(1).box().x(), 1e-6);
     }
 
     @Test
     void clampsBoxesAtImageEdge() {
         float[] out = output(new float[]{5, 95, 20, 20, 0, 0.9f});
 
-        Box b = YoloDecoder.decode(out, ATTRIBUTES, 1, 1, 0.5, SIZE).get(0);
+        Box b = YoloDecoder.decode(out, ATTRIBUTES, 1, 1, 0.5, SIZE).get(0).box();
 
         assertEquals(0.0, b.x(), 1e-6);
         assertEquals(1.0, b.bottomY(), 1e-6);

@@ -17,6 +17,9 @@ record Config(
         int requiredFrames,
         String modelUrl,
         Path snapshotDir,
+        Path logFile,
+        boolean notifications,
+        boolean debug,
         boolean calibrate) {
 
     static final String USAGE = """
@@ -28,6 +31,9 @@ record Config(
               --frames <n>            consecutive frames needed to change state (default 3)
               --model <url>           DJL model URL (default %s)
               --snapshot-dir <dir>    save a picture each time a cat arrives (default: snapshots)
+              --log-file <file>       append cat arrived/left events to this file (default: cat-events.log)
+              --no-notify             no desktop notification and sound when the cat arrives
+              --debug                 print every cat seen in each frame, also off the table
               --calibrate             save one frame with a 0.1 grid (and the --table area, if given) to
                                       calibration.jpg and exit
             """.formatted(CatDetector.DEFAULT_MODEL);
@@ -40,6 +46,9 @@ record Config(
         int frames = 3;
         String model = CatDetector.DEFAULT_MODEL;
         Path snapshots = Path.of("snapshots");
+        Path logFile = Path.of("cat-events.log");
+        boolean notifications = true;
+        boolean debug = false;
         boolean calibrate = false;
 
         for (int i = 0; i < args.length; i++) {
@@ -52,6 +61,9 @@ record Config(
                 case "--frames" -> frames = Integer.parseInt(value(args, ++i, arg));
                 case "--model" -> model = value(args, ++i, arg);
                 case "--snapshot-dir" -> snapshots = Path.of(value(args, ++i, arg));
+                case "--log-file" -> logFile = Path.of(value(args, ++i, arg));
+                case "--no-notify" -> notifications = false;
+                case "--debug" -> debug = true;
                 case "--calibrate" -> calibrate = true;
                 case "--help", "-h" -> {
                     System.out.println(USAGE);
@@ -60,7 +72,7 @@ record Config(
                 default -> throw new IllegalArgumentException("Unknown option: " + arg + "\n" + USAGE);
             }
         }
-        return new Config(camera, table, interval, confidence, frames, model, snapshots, calibrate);
+        return new Config(camera, table, interval, confidence, frames, model, snapshots, logFile, notifications, debug, calibrate);
     }
 
     private static String value(String[] args, int i, String option) {

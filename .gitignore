@@ -12,3 +12,6 @@ calibration.jpg
 *.jpg
 *.jpeg
 *.png
+
+# Event log (records when the cat - and so the owner - is home)
+*.log

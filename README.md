@@ -68,6 +68,9 @@ On Windows use `gradlew.bat` instead of `./gradlew`.
 | `--frames <n>` | `3` | Consecutive frames needed to change state |
 | `--model <url>` | `djl://ai.djl.onnxruntime/yolov8n` | DJL model URL |
 | `--snapshot-dir <dir>` | `snapshots` | Where pictures of the cat are saved |
+| `--log-file <file>` | `cat-events.log` | Where cat arrived/left events are appended |
+| `--no-notify` | | No desktop notification and sound when the cat arrives |
+| `--debug` | | Print every cat seen in each frame, with confidence and paw position, also off the table |
 | `--calibrate` | | Save one frame with a 0.1 grid (and the `--table` area, if given) to `calibration.jpg` and exit |
 
 ## Tips

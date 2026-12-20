@@ -5,7 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Decodes raw YOLOv8 output into boxes of one class, with non-maximum suppression.
+ * Decodes raw YOLOv8 output into detections of one class, with non-maximum suppression.
  * <p>
  * YOLOv8 output has shape {@code [1, 4 + classes, candidates]}, laid out attribute-major: for candidate {@code i},
  * attribute {@code a} is at {@code a * candidates + i}. Attributes 0..3 are center x, center y, width and height in
@@ -28,9 +28,9 @@ public final class YoloDecoder {
      * @param classIndex    class to keep
      * @param minConfidence minimum class score
      * @param inputSize     model input width/height in pixels, used to normalize coordinates
-     * @return boxes in normalized coordinates (0..1), highest score first
+     * @return detections with boxes in normalized coordinates (0..1), highest confidence first
      */
-    public static List<Box> decode(float[] output, int attributes, int candidates, int classIndex,
+    public static List<Detection> decode(float[] output, int attributes, int candidates, int classIndex,
                                    double minConfidence, int inputSize) {
         if (output.length != attributes * candidates) {
             throw new IllegalArgumentException("output has " + output.length + " values, expected "
@@ -41,7 +41,7 @@ public final class YoloDecoder {
             throw new IllegalArgumentException("class " + classIndex + " not in output with " + attributes + " attributes");
         }
 
-        List<Scored> found = new ArrayList<>();
+        List<Detection> found = new ArrayList<>();
         for (int i = 0; i < candidates; i++) {
             float score = output[scoreRow * candidates + i];
             if (score < minConfidence) {
@@ -55,15 +55,15 @@ public final class YoloDecoder {
             double y1 = clamp(cy - h / 2);
             double x2 = clamp(cx + w / 2);
             double y2 = clamp(cy + h / 2);
-            found.add(new Scored(new Box(x1, y1, x2 - x1, y2 - y1), score));
+            found.add(new Detection(new Box(x1, y1, x2 - x1, y2 - y1), score));
         }
 
-        found.sort(Comparator.comparingDouble(Scored::score).reversed());
-        List<Box> kept = new ArrayList<>();
-        for (Scored candidate : found) {
-            boolean overlaps = kept.stream().anyMatch(k -> iou(k, candidate.box()) > NMS_IOU);
+        found.sort(Comparator.comparingDouble(Detection::confidence).reversed());
+        List<Detection> kept = new ArrayList<>();
+        for (Detection candidate : found) {
+            boolean overlaps = kept.stream().anyMatch(k -> iou(k.box(), candidate.box()) > NMS_IOU);
             if (!overlaps) {
-                kept.add(candidate.box());
+                kept.add(candidate);
             }
         }
         return kept;
@@ -79,8 +79,5 @@ public final class YoloDecoder {
 
     private static double clamp(double v) {
         return Math.max(0, Math.min(1, v));
-    }
-
-    private record Scored(Box box, double score) {
     }
 }
