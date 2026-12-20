@@ -18,11 +18,14 @@ public final class Webcam implements AutoCloseable {
     }
 
     private final VideoCapture capture;
+    private final int deviceIndex;
+    private boolean receivedFrame;
 
     /**
      * @param deviceIndex 0 is usually the first camera; try 1, 2... if your laptop has a built-in one
      */
     public Webcam(int deviceIndex, int width, int height) {
+        this.deviceIndex = deviceIndex;
         capture = new VideoCapture(deviceIndex);
         if (!capture.isOpened()) {
             throw new IllegalStateException("Could not open camera " + deviceIndex);
@@ -42,8 +45,18 @@ public final class Webcam implements AutoCloseable {
         Mat frame = new Mat();
         if (!capture.retrieve(frame) || frame.empty()) {
             frame.release();
-            throw new IllegalStateException("Camera returned an empty frame");
+            if (!receivedFrame) {
+                // The camera opened but never delivered a frame. On Windows this is what happens when another
+                // app holds the camera: Media Foundation then logs "can't grab frame. Error: -1072875772"
+                // (0xC00D3704, MF_E_HW_MFT_FAILED_START_STREAMING) to native stderr, which Java can't read.
+                throw new IllegalStateException(("Camera %d opened but returned no frames. It is probably in use"
+                        + " by another app (video call, camera app, virtual camera software) - close it and try"
+                        + " again. Also check the OS camera privacy settings.").formatted(deviceIndex));
+            }
+            throw new IllegalStateException("Camera %d stopped returning frames (disconnected, or taken over by another app?)"
+                    .formatted(deviceIndex));
         }
+        receivedFrame = true;
         return frame;
     }
 
